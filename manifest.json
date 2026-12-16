@@ -1,0 +1,16 @@
+{
+  "schemaVersion": 1,
+  "id": "thetxeagle.resonance",
+  "name": "Green Obsidian Resonance",
+  "version": "1.0.0",
+  "author": "thetxeagle",
+  "license": "MIT",
+  "description": "A single-display Wayland screensaver with a drifting emerald emblem and rippling light.",
+  "repository": "https://github.com/thetxeagle/omarchy-resonance",
+  "kinds": [
+    "service"
+  ],
+  "entryPoints": {
+    "service": "Service.qml"
+  }
+}

@@ -1,0 +1,35 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname -- "$0")"
+lib="$HOME/.local/lib/resonance"
+bin="$HOME/.local/bin/omarchy-launch-screensaver"
+case ${1:-} in
+  build)
+    mkdir -p "$lib"
+    temp=$(mktemp -d "$lib/.build.XXXXXXXX")
+    trap 'rm -f -- "$temp/resonance"; rmdir -- "$temp"' EXIT
+    ./build "$temp/resonance"
+    mv -T -- "$temp/resonance" "$lib/resonance"
+    ;;
+  default)
+    [[ -x $lib/resonance ]] || { echo 'Run ./setup build first' >&2; exit 1; }
+    mkdir -p "$HOME/.local/bin"
+    if [[ -e $bin || -L $bin ]]; then
+      cmp -s omarchy-launch-screensaver "$bin" && exit 0
+      echo "Existing launcher left in place at $bin" >&2
+      exit 1
+    fi
+    # Exclusive creation prevents overwriting a pre-existing launcher.
+    (set -C; cat omarchy-launch-screensaver > "$bin")
+    chmod 755 "$bin"
+    ;;
+  restore)
+    if [[ ! -L $bin ]] && cmp -s omarchy-launch-screensaver "$bin"; then
+      rm -- "$bin"
+    else
+      echo 'No matching launcher. Nothing changed.' >&2
+      exit 1
+    fi
+    ;;
+  *) echo 'Usage: ./setup build|default|restore' >&2; exit 2 ;;
+esac

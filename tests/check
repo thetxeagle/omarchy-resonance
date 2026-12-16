@@ -1,0 +1,38 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd -- "$(dirname "$0")/.."
+sandbox=$(mktemp -d)
+trap 'rm -rf -- "$sandbox"' EXIT
+export HOME="$sandbox" WAYLAND_DISPLAY=resonance-test
+mkdir -p "$HOME/.local/bin" "$HOME/.local/state/omarchy/toggles"
+export PATH="$HOME/.local/bin:$PATH"
+for script in build setup omarchy-launch-screensaver; do bash -n "$script"; done
+./setup build
+renderer="$HOME/.local/lib/resonance/resonance"
+(
+  cd "$HOME"
+  export QT_QPA_PLATFORM=offscreen
+  "$renderer" --test 0
+  mv frame.png start.png
+  "$renderer" --test 6.8
+  test -s frame.png
+  ! cmp -s start.png frame.png || exit 1
+)
+launcher="$HOME/.local/bin/omarchy-launch-screensaver"
+echo unrelated > "$launcher"
+if ./setup default || ./setup restore; then exit 1; fi
+grep -qx unrelated "$launcher"
+rm "$launcher"
+./setup default
+./setup default
+printf '#!/bin/sh\necho single-display\n' > "$HOME/.local/bin/omarchy-shell"
+printf '#!/bin/sh\necho rendered\n' > "$renderer"
+chmod +x "$HOME/.local/bin/omarchy-shell" "$renderer"
+test "$("$launcher")" = rendered
+touch "$HOME/.local/state/omarchy/toggles/screensaver-off"
+test -z "$("$launcher")"
+test "$("$launcher" force)" = rendered
+"$launcher" --help | grep -q -- --effect
+./setup restore
+test ! -e "$launcher"
+echo 'Build, motion, consent, routing, toggle and restore passed.'
