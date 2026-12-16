@@ -5,12 +5,12 @@ import Quickshell.Io
 Item {
     id: root
     property var manifest: null
-    readonly property string renderer: Quickshell.env("HOME") + "/.local/lib/resonance/resonance"
+    readonly property string renderer: Quickshell.env("HOME") + "/.config/omarchy/plugins/thetxeagle.resonance/setup"
     readonly property bool supported: Quickshell.screens.length > 0
 
     Process {
         id: previewProcess
-        command: [root.renderer]
+        command: [root.renderer, "run"]
         environment: ({ "QT_QPA_PLATFORM": "wayland" })
     }
 

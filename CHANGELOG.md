@@ -2,6 +2,13 @@
 
 ## [Unreleased]
 
+## [1.1.1] - 2026-12-15
+
+### Fixed
+
+- Verify the local renderer directory, ownership, permissions and build receipt before replacement, launch or removal. Leave unrecognized files intact.
+- Fall back to the system saver when the shell status query times out. After upgrading, run `./setup build` and repeat `./setup default` if previously enabled.
+
 ## [1.1.0] - 2026-12-15
 
 ### Added

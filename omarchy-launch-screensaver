@@ -2,7 +2,7 @@
 # Green Obsidian Resonance. Only intercept standard idle and forced launches.
 set -eu
 stock=/usr/bin/omarchy-launch-screensaver
-saver="$HOME/.local/lib/resonance/resonance"
+saver="$HOME/.config/omarchy/plugins/thetxeagle.resonance/setup"
 if (( $# > 1 )) || [[ ! -x $saver || -z ${WAYLAND_DISPLAY:-} ]]; then
   exec "$stock" "$@"
 fi
@@ -11,10 +11,10 @@ case "${1:-}" in
   '') [[ ! -f "$HOME/.local/state/omarchy/toggles/screensaver-off" ]] || exit 0 ;;
   *) exec "$stock" "$@" ;;
 esac
-case "$(omarchy-shell thetxeagle.resonance status 2>/dev/null || true)" in
+status=$(timeout -k 1s 2s omarchy-shell thetxeagle.resonance status 2>/dev/null) || exec "$stock" "$@"
+case "$status" in
   single-display|multi-display) ;;
   *) exec "$stock" "$@" ;;
 esac
-export QT_QPA_PLATFORM=wayland
-if "$saver"; then exit 0; fi
+if "$saver" run; then exit 0; fi
 exec "$stock" "$@"

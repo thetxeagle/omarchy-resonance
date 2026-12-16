@@ -26,7 +26,7 @@ omarchy plugin add https://github.com/thetxeagle/omarchy-resonance.git --enable 
 
 ## Build and preview
 
-Build locally after installation and after each update. This replaces only the renderer at `~/.local/lib/resonance/resonance`. A keypress, click or pointer movement dismisses the preview.
+Build locally after installation and after each update. The renderer and a local SHA-256 receipt live in `~/.local/lib/thetxeagle.resonance`. Setup verifies ownership, permissions and the recorded digest before running, upgrading or removing the renderer. It leaves older untracked binaries under `~/.local/lib/resonance` alone. A keypress, click or pointer movement dismisses the preview.
 
 ```sh
 cd ~/.config/omarchy/plugins/thetxeagle.resonance
@@ -37,7 +37,7 @@ omarchy-shell thetxeagle.resonance preview
 
 ## Make it the default (optional)
 
-With `~/.local/bin` before the system commands in your login PATH, run the following. When upgrading from 1.0.0, run `./setup build` and then `./setup default` again if you previously opted in. This upgrades the unmodified 1.0.0 launcher and preserves unrelated or edited launchers. The second command should print the launcher in your home directory.
+With `~/.local/bin` before the system commands in your login PATH, run the following. When upgrading from 1.0.0 or 1.1.0, run `./setup build` and then `./setup default` again if you previously opted in. This upgrades the unmodified previous launcher and preserves unrelated or edited launchers. The second command should print the launcher in your home directory.
 
 ```sh
 ~/.config/omarchy/plugins/thetxeagle.resonance/setup default
@@ -45,7 +45,7 @@ bash -lc 'command -v omarchy-launch-screensaver'
 omarchy-launch-screensaver force
 ```
 
-The launcher uses Resonance when the enabled service reports `single-display` or `multi-display`. No active displays, disabled plugins and explicit stock effects use the system saver. Use `/usr/bin/omarchy-launch-screensaver force` to bypass Resonance. The normal idle path honors the screensaver toggle. An app holding an idle inhibitor can delay activation.
+The launcher uses Resonance when the enabled service reports `single-display` or `multi-display`. A two-second status timeout, no active displays, disabled plugins and explicit stock effects use the system saver. Use `/usr/bin/omarchy-launch-screensaver force` to bypass Resonance. The normal idle path honors the screensaver toggle. An app holding an idle inhibitor can delay activation.
 
 Omarchy still manages idle timeouts and locking. This visual overlay provides no authentication. Rendering per display is capped at 1920 pixels on the long edge and approximately 24 frames per second.
 
@@ -55,8 +55,8 @@ If you opted into the default, restore the launcher **before** removing the plug
 
 ```sh
 ~/.config/omarchy/plugins/thetxeagle.resonance/setup restore
+~/.config/omarchy/plugins/thetxeagle.resonance/setup remove
 omarchy plugin remove thetxeagle.resonance --yes
-rm -f -- ~/.local/lib/resonance/resonance
 ```
 
 ## Privacy and development

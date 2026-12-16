@@ -23,7 +23,7 @@ for socket in "${sockets[@]}"; do
   if [[ -S $socket ]]; then export WAYLAND_DISPLAY="${socket##*/}"; break; fi
 done
 test -S "$root/${WAYLAND_DISPLAY:?missing test display}"
-QT_QPA_PLATFORM=wayland "$HOME/.local/lib/resonance/resonance" &
+QT_QPA_PLATFORM=wayland "$HOME/.local/lib/thetxeagle.resonance/resonance" &
 pid=$!
 check() {
   sleep .8

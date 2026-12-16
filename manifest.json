@@ -2,7 +2,7 @@
   "schemaVersion": 1,
   "id": "thetxeagle.resonance",
   "name": "Green Obsidian Resonance",
-  "version": "1.1.0",
+  "version": "1.1.1",
   "author": "thetxeagle",
   "license": "MIT",
   "description": "Synchronized emerald light and a drifting emblem on every active Wayland display.",

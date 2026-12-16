@@ -7,8 +7,18 @@ export HOME="$sandbox" WAYLAND_DISPLAY=resonance-test
 mkdir -p "$HOME/.local/bin" "$HOME/.local/state/omarchy/toggles"
 export PATH="$HOME/.local/bin:$PATH"
 for script in build setup omarchy-launch-screensaver; do bash -n "$script"; done
+lib="$HOME/.local/lib/thetxeagle.resonance"
+renderer="$lib/resonance"
+mkdir -p "$lib"
+echo unrelated > "$renderer"
+if ./setup build; then exit 1; fi
+grep -qx unrelated "$renderer"
+mv "$lib" "$HOME/unrelated"
+ln -s "$HOME/unrelated" "$lib"
+if ./setup build; then exit 1; fi
+unlink "$lib"
 ./setup build
-renderer="$HOME/.local/lib/resonance/resonance"
+./setup build
 (
   cd "$HOME"
   export QT_QPA_PLATFORM=offscreen
@@ -26,8 +36,10 @@ rm "$launcher"
 ./setup default
 ./setup default
 printf '#!/bin/sh\necho single-display\n' > "$HOME/.local/bin/omarchy-shell"
-printf '#!/bin/sh\necho rendered\n' > "$renderer"
-chmod +x "$HOME/.local/bin/omarchy-shell" "$renderer"
+helper="$HOME/.config/omarchy/plugins/thetxeagle.resonance/setup"
+mkdir -p "$(dirname "$helper")"
+printf '#!/bin/sh\ntest "$1" = run && echo rendered\n' > "$helper"
+chmod +x "$HOME/.local/bin/omarchy-shell" "$helper"
 test "$("$launcher")" = rendered
 printf '#!/bin/sh\necho multi-display\n' > "$HOME/.local/bin/omarchy-shell"
 test "$("$launcher")" = rendered
@@ -35,6 +47,17 @@ touch "$HOME/.local/state/omarchy/toggles/screensaver-off"
 test -z "$("$launcher")"
 test "$("$launcher" force)" = rendered
 "$launcher" --help | grep -q -- --effect
+sed "s|^stock=.*|stock=/usr/bin/echo|" "$launcher" > "$HOME/mock"
+printf '#!/bin/sh\necho multi-display\nexec sleep 30\n' > "$HOME/.local/bin/omarchy-shell"
+test "$(timeout 5 bash "$HOME/mock" force)" = force
 ./setup restore
+mv "$renderer" "$HOME/original"
+printf '#!/bin/sh\ntouch "$HOME/unexpected"\n' > "$renderer"
+chmod +x "$renderer"
+if ./setup run || ./setup remove || ./setup build; then exit 1; fi
+test ! -e "$HOME/unexpected"
+mv "$HOME/original" "$renderer"
+./setup remove
+test ! -e "$lib"
 test ! -e "$launcher"
 echo 'Build, motion, consent, routing, toggle and restore passed.'

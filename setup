@@ -1,22 +1,59 @@
 #!/usr/bin/env bash
 set -euo pipefail
 cd -- "$(dirname -- "$0")"
-lib="$HOME/.local/lib/resonance"
+lib="$HOME/.local/lib/thetxeagle.resonance"
+renderer="$lib/resonance"
+receipt="$lib/renderer.sha256"
+safe() {
+  [[ ! -L $1 && -O $1 && $(stat -c %a -- "$1") =~ ^[0-7]?[0-7][0145][0145]$ ]]
+}
+verified() {
+  [[ -d $lib && -f $renderer && -x $renderer && -f $receipt ]] &&
+    safe "$lib" && safe "$renderer" && safe "$receipt" &&
+    [[ $(cat "$receipt") == "thetxeagle.resonance $(sha256sum < "$renderer")" ]]
+}
+refuse() {
+  echo "Unrecognized or unsafe installation at $lib. Left unchanged." >&2
+  exit 1
+}
 bin="$HOME/.local/bin/omarchy-launch-screensaver"
 legacy() {
-  [[ -f $bin && ! -L $bin ]] &&
-    [[ $(sha256sum < "$bin") == "8d935a3d51ea23f9ee0d208b2af3b0767de58f136ee14da6799a0463eec20d18  -" ]]
+  [[ -f $bin && ! -L $bin ]] || return 1
+  case $(sha256sum < "$bin") in
+    8d935a3d51ea23f9ee0d208b2af3b0767de58f136ee14da6799a0463eec20d18*|41e0e4cf3697880dfd566dae50a3dbab38bb06e5e778778d8a0baa41ca63a47a*) return 0 ;;
+    *) return 1 ;;
+  esac
 }
 case ${1:-} in
   build)
-    mkdir -p "$lib"
-    temp=$(mktemp -d "$lib/.build.XXXXXXXX")
-    trap 'rm -f -- "$temp/resonance"; rmdir -- "$temp"' EXIT
+    umask 077
+    mkdir -p "$HOME/.local/lib"
+    temp=$(mktemp -d "$HOME/.local/lib/.resonance.XXXXXXXX")
+    trap 'rm -f -- "$temp/resonance" "$temp/renderer.sha256"; rmdir -- "$temp"' EXIT
+    if [[ -e $lib || -L $lib ]]; then verified || refuse; fi
     ./build "$temp/resonance"
-    mv -T -- "$temp/resonance" "$lib/resonance"
+    echo "thetxeagle.resonance $(sha256sum < "$temp/resonance")" > "$temp/renderer.sha256"
+    if [[ -e $lib || -L $lib ]]; then
+      verified || refuse
+      mv -T -- "$temp/resonance" "$renderer"
+      mv -T -- "$temp/renderer.sha256" "$receipt"
+    else
+      mv -T -- "$temp" "$lib"
+      trap - EXIT
+    fi
+    ;;
+  run)
+    verified || refuse
+    export QT_QPA_PLATFORM=wayland
+    exec "$renderer"
+    ;;
+  remove)
+    verified || refuse
+    rm -- "$renderer" "$receipt"
+    rmdir -- "$lib" || echo "Additional files retained in $lib" >&2
     ;;
   default)
-    [[ -x $lib/resonance ]] || { echo 'Run ./setup build first' >&2; exit 1; }
+    verified || { echo 'Run ./setup build first' >&2; exit 1; }
     mkdir -p "$HOME/.local/bin"
     if [[ -e $bin || -L $bin ]]; then
       if legacy; then
@@ -41,5 +78,5 @@ case ${1:-} in
       exit 1
     fi
     ;;
-  *) echo 'Usage: ./setup build|default|restore' >&2; exit 2 ;;
+  *) echo 'Usage: ./setup build|default|restore|run|remove' >&2; exit 2 ;;
 esac
