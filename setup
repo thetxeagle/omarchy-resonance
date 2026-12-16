@@ -3,6 +3,10 @@ set -euo pipefail
 cd -- "$(dirname -- "$0")"
 lib="$HOME/.local/lib/resonance"
 bin="$HOME/.local/bin/omarchy-launch-screensaver"
+legacy() {
+  [[ -f $bin && ! -L $bin ]] &&
+    [[ $(sha256sum < "$bin") == "8d935a3d51ea23f9ee0d208b2af3b0767de58f136ee14da6799a0463eec20d18  -" ]]
+}
 case ${1:-} in
   build)
     mkdir -p "$lib"
@@ -15,6 +19,12 @@ case ${1:-} in
     [[ -x $lib/resonance ]] || { echo 'Run ./setup build first' >&2; exit 1; }
     mkdir -p "$HOME/.local/bin"
     if [[ -e $bin || -L $bin ]]; then
+      if legacy; then
+        temp=$(mktemp "$HOME/.local/bin/.resonance.XXXXXXXX")
+        install -m755 omarchy-launch-screensaver "$temp"
+        mv -T -- "$temp" "$bin"
+        exit 0
+      fi
       cmp -s omarchy-launch-screensaver "$bin" && exit 0
       echo "Existing launcher left in place at $bin" >&2
       exit 1
@@ -24,7 +34,7 @@ case ${1:-} in
     chmod 755 "$bin"
     ;;
   restore)
-    if [[ ! -L $bin ]] && cmp -s omarchy-launch-screensaver "$bin"; then
+    if legacy || { [[ ! -L $bin ]] && cmp -s omarchy-launch-screensaver "$bin"; }; then
       rm -- "$bin"
     else
       echo 'No matching launcher. Nothing changed.' >&2

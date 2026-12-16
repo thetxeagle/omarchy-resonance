@@ -1,15 +1,17 @@
-#include <QPainterPath>
 #include <LayerShellQt/Window>
 #include <QElapsedTimer>
 #include <QGuiApplication>
+#include <QHash>
 #include <QLockFile>
 #include <QMouseEvent>
 #include <QPainter>
+#include <QPainterPath>
 #include <QRasterWindow>
 #include <QScreen>
 #include <QTimer>
 #include <cmath>
 #include <random>
+#include <utility>
 
 struct Scene {
   QPainterPath mark;
@@ -152,20 +154,26 @@ struct Scene {
   }
 };
 class Saver : public QRasterWindow {
-  Scene scene;
+  Scene &scene;
   QImage frame;
-  QElapsedTimer clock;
-  QTimer tick;
+  const qint64 &elapsed;
 
 public:
-  Saver() {
+  Saver(QScreen *output, Scene &scene, const qint64 &elapsed)
+      : scene(scene), elapsed(elapsed) {
+    setScreen(output);
     setCursor(Qt::BlankCursor);
-    clock.start();
-    connect(&tick, &QTimer::timeout, this, [this] {
-      if (isExposed())
-        update();
-    });
-    tick.start(42);
+    using Layer = LayerShellQt::Window;
+    auto layer = Layer::get(this);
+    layer->setScreen(output);
+    layer->setScope("resonance");
+    layer->setLayer(Layer::LayerOverlay);
+    layer->setAnchors(Layer::Anchors(Layer::AnchorTop) | Layer::AnchorBottom |
+                      Layer::AnchorLeft | Layer::AnchorRight);
+    layer->setDesiredSize(QSize(0, 0));
+    layer->setExclusiveZone(-1);
+    layer->setKeyboardInteractivity(Layer::KeyboardInteractivityExclusive);
+    resize(output->size());
   }
   void paintEvent(QPaintEvent *) override {
     if (size().isEmpty())
@@ -175,7 +183,7 @@ public:
       target.scale(1920, 1920, Qt::KeepAspectRatio);
     if (frame.size() != target)
       frame = QImage(target, QImage::Format_RGB32);
-    scene.draw(frame, clock.elapsed() / 1000.);
+    scene.draw(frame, elapsed / 1000.);
     QPainter p(this);
     p.setRenderHint(QPainter::SmoothPixmapTransform);
     p.drawImage(QRect(QPoint(), size()), frame);
@@ -186,11 +194,10 @@ public:
     case QEvent::MouseButtonPress:
     case QEvent::Wheel:
     case QEvent::TouchBegin:
-    case QEvent::FocusOut:
       QCoreApplication::quit();
       return true;
     case QEvent::MouseMove:
-      if (clock.elapsed() > 350)
+      if (elapsed > 350)
         QCoreApplication::quit();
       break;
     default:
@@ -207,28 +214,59 @@ int main(int argc, char **argv) {
     scene.draw(img, QString(argv[2]).toDouble());
     return img.save("frame.png") ? 0 : 1;
   }
-  if (app.platformName() != "wayland" || app.screens().size() != 1)
+  if (app.platformName() != "wayland" || app.screens().isEmpty())
     return 2;
   QLockFile lock(qEnvironmentVariable("XDG_RUNTIME_DIR") + "/resonance.lock");
   if (!lock.tryLock())
     return 0;
-  Saver saver;
-  using Layer = LayerShellQt::Window;
-  auto layer = Layer::get(&saver);
-  if (!layer)
-    return 2;
-  layer->setScope("resonance");
-  layer->setLayer(Layer::LayerOverlay);
-  layer->setAnchors(Layer::Anchors(Layer::AnchorTop) | Layer::AnchorBottom | Layer::AnchorLeft |
-                    Layer::AnchorRight);
-  layer->setDesiredSize(QSize(0, 0));
-  layer->setExclusiveZone(-1);
-  layer->setKeyboardInteractivity(Layer::KeyboardInteractivityExclusive);
-  QObject::connect(&app, &QGuiApplication::screenAdded, &app,
-                   &QCoreApplication::quit);
-  QObject::connect(&app, &QGuiApplication::screenRemoved, &app,
-                   &QCoreApplication::quit);
-  saver.resize(app.primaryScreen()->size());
-  saver.show();
-  return app.exec();
+  app.setQuitOnLastWindowClosed(false);
+  Scene scene;
+  QElapsedTimer clock;
+  clock.start();
+  qint64 elapsed = 0;
+  QHash<QScreen *, Saver *> windows;
+  QObject session;
+  auto add = [&](QScreen *output) {
+    if (windows.contains(output))
+      return;
+    auto *window = new Saver(output, scene, elapsed);
+    windows.insert(output, window);
+    window->show();
+  };
+  QObject::connect(&app, &QGuiApplication::screenAdded, &session, add);
+  QObject::connect(&app, &QGuiApplication::screenRemoved, &session,
+                   [&](QScreen *output) {
+                     // Destroy before Qt moves the surface to another screen.
+                     delete windows.take(output);
+                     if (windows.isEmpty())
+                       app.quit();
+                   });
+  // Compositors can transfer keyboard focus between our own layers.
+  QTimer lostFocus;
+  lostFocus.setSingleShot(true);
+  QObject::connect(&lostFocus, &QTimer::timeout, &app, [&] {
+    if (!app.focusWindow())
+      app.quit();
+  });
+  QObject::connect(&app, &QGuiApplication::focusWindowChanged, &lostFocus,
+                   [&](QWindow *focused) {
+                     if (focused)
+                       lostFocus.stop();
+                     else
+                       lostFocus.start(250);
+                   });
+  for (auto *output : app.screens())
+    add(output);
+
+  QTimer tick;
+  QObject::connect(&tick, &QTimer::timeout, &app, [&] {
+    elapsed = clock.elapsed();
+    for (auto *window : std::as_const(windows))
+      if (window->isExposed())
+        window->update();
+  });
+  tick.start(42);
+  int result = app.exec();
+  qDeleteAll(windows);
+  return result;
 }

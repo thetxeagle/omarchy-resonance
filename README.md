@@ -2,11 +2,13 @@
 
 A faceted emerald Omarchy emblem drifts over waves of light. A brief arc of lightning lights the surrounding particles every 19 seconds.
 
-![Resonance running on a single display](preview.png)
+![Green Obsidian Resonance](preview.png)
+
+Each display gets its own scene, sized to its orientation and scale. All displays share one animation clock. Connecting a display brings it into the current frame. Disconnecting one leaves the others running. One input dismisses every overlay.
 
 ## Requirements
 
-Use one active display with Omarchy Quattro, Quickshell and Hyprland on Wayland. The native overlay requires Qt 6 and LayerShellQt. On Arch, install missing packages with the command below. Git, Bash, coreutils and diffutils are also required.
+Use Omarchy Quattro, Quickshell and Hyprland on Wayland with any number of active displays. The native overlay requires Qt 6 and LayerShellQt. On Arch, install missing packages with the command below. Git, Bash, coreutils and diffutils are also required.
 
 ```sh
 sudo pacman -S --needed gcc pkgconf qt6-base layer-shell-qt
@@ -35,7 +37,7 @@ omarchy-shell thetxeagle.resonance preview
 
 ## Make it the default (optional)
 
-With `~/.local/bin` before the system commands in your login PATH, run the following. Setup refuses to overwrite an existing launcher. The second command should print the launcher in your home directory.
+With `~/.local/bin` before the system commands in your login PATH, run the following. When upgrading from 1.0.0, run `./setup build` and then `./setup default` again if you previously opted in. This upgrades the unmodified 1.0.0 launcher and preserves unrelated or edited launchers. The second command should print the launcher in your home directory.
 
 ```sh
 ~/.config/omarchy/plugins/thetxeagle.resonance/setup default
@@ -43,9 +45,9 @@ bash -lc 'command -v omarchy-launch-screensaver'
 omarchy-launch-screensaver force
 ```
 
-The launcher uses Resonance when the enabled service reports one display. Other screen counts, disabled plugins and explicit stock effects use the system saver. Use `/usr/bin/omarchy-launch-screensaver force` to bypass Resonance. The normal idle path honors the screensaver toggle. An app holding an idle inhibitor can delay activation.
+The launcher uses Resonance when the enabled service reports `single-display` or `multi-display`. No active displays, disabled plugins and explicit stock effects use the system saver. Use `/usr/bin/omarchy-launch-screensaver force` to bypass Resonance. The normal idle path honors the screensaver toggle. An app holding an idle inhibitor can delay activation.
 
-Omarchy still manages idle timeouts and locking. This visual overlay provides no authentication. Rendering is capped at 1920 pixels on the long edge and approximately 24 frames per second.
+Omarchy still manages idle timeouts and locking. This visual overlay provides no authentication. Rendering per display is capped at 1920 pixels on the long edge and approximately 24 frames per second.
 
 ## Removal
 
@@ -61,6 +63,6 @@ rm -f -- ~/.local/lib/resonance/resonance
 
 The service checks the screen count locally and accepts preview requests over shell IPC. The renderer uses a local instance lock and dismisses on input without saving keystrokes. There are no analytics, runtime downloads or remote requests. Setup uses the local compiler. Installing or updating through Git and installing dependencies contact the chosen hosts.
 
-Run `omarchy plugin validate "$PWD"` and `./tests/check` from the checkout. The tests use a temporary home. Include your Omarchy version, screen count and steps to reproduce when reporting an issue.
+Run `omarchy plugin validate "$PWD"` and `./tests/check` from the checkout. The tests use a temporary home. For isolated multi-output checks, run `./tests/outputs` with Sway, grim, wtype and ImageMagick installed. Include your Omarchy version, screen count and steps to reproduce when reporting an issue.
 
 [MIT license](LICENSE). Independent community plugin for Omarchy.

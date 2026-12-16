@@ -1,0 +1,56 @@
+#!/usr/bin/env bash
+# All compositor commands and virtual input must stay on the private socket.
+set -euo pipefail
+cd -- "$(dirname "$0")/.."
+root=$(mktemp -d)
+unset WAYLAND_DISPLAY WAYLAND_SOCKET SWAYSOCK DISPLAY I3SOCK
+export HOME="$root" XDG_RUNTIME_DIR="$root" WLR_BACKENDS=headless WLR_RENDERER=pixman WLR_HEADLESS_OUTPUTS=1
+echo 'output * mode 1280x720' > "$root/config"
+sway -c "$root/config" >"$root/log" 2>&1 &
+server=$!
+cleanup() {
+  if [[ -n ${pid:-} ]]; then kill "$pid" 2>/dev/null || true; fi
+  kill "$server" 2>/dev/null || true
+  wait "$server" 2>/dev/null || true
+  rm -rf -- "$root"
+}
+trap cleanup EXIT
+./setup build
+export SWAYSOCK="$root/sway-ipc.$UID.$server.sock"
+test -S "$SWAYSOCK"
+sockets=("$root"/wayland-*)
+for socket in "${sockets[@]}"; do
+  if [[ -S $socket ]]; then export WAYLAND_DISPLAY="${socket##*/}"; break; fi
+done
+test -S "$root/${WAYLAND_DISPLAY:?missing test display}"
+QT_QPA_PLATFORM=wayland "$HOME/.local/lib/resonance/resonance" &
+pid=$!
+check() {
+  sleep .8
+  kill -0 "$pid"
+  for output in "$@"; do
+    grim -o "HEADLESS-$output" "$root/frame.png"
+    # The animated emerald mark must occupy a visible area on each output.
+    magick "$root/frame.png" -channel G -separate +channel -threshold 45% -format '%[fx:mean>0.001]' info: | grep -qx 1
+  done
+}
+check 1
+swaymsg create_output
+swaymsg 'output HEADLESS-2 mode 900x1200 scale 1.25'
+check 1 2
+swaymsg 'output HEADLESS-1 disable'
+check 2
+swaymsg 'output HEADLESS-1 enable'
+check 1 2
+swaymsg create_output
+swaymsg 'output HEADLESS-3 mode 1024x768 transform 90'
+check 1 2 3
+wtype -s 250 -k Escape -s 200
+for attempt in {1..30}; do
+  if ! kill -0 "$pid" 2>/dev/null; then break; fi
+  sleep .1
+done
+if kill -0 "$pid" 2>/dev/null; then exit 1; fi
+wait "$pid"
+pid=
+echo 'Mixed outputs, hot-plug and shared dismissal passed.'

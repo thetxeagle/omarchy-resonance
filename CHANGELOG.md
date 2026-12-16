@@ -2,6 +2,17 @@
 
 ## [Unreleased]
 
+## [1.1.0] - 2026-12-15
+
+### Added
+
+- Synchronized overlays on all active displays, including mixed resolutions, orientations and scales.
+- Live display addition and removal, with one dismissal for the entire session.
+
+### Changed
+
+- Preview and idle launches support multiple outputs. Rebuild and rerun `./setup default` to upgrade an existing 1.0.0 default launcher.
+
 ## [1.0.0] - 2026-12-15
 
 ### Added

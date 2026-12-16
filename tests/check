@@ -29,6 +29,8 @@ printf '#!/bin/sh\necho single-display\n' > "$HOME/.local/bin/omarchy-shell"
 printf '#!/bin/sh\necho rendered\n' > "$renderer"
 chmod +x "$HOME/.local/bin/omarchy-shell" "$renderer"
 test "$("$launcher")" = rendered
+printf '#!/bin/sh\necho multi-display\n' > "$HOME/.local/bin/omarchy-shell"
+test "$("$launcher")" = rendered
 touch "$HOME/.local/state/omarchy/toggles/screensaver-off"
 test -z "$("$launcher")"
 test "$("$launcher" force)" = rendered
